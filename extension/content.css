@@ -1,0 +1,58 @@
+/*
+ * content.css — Injected into every matching Facebook page by Safari.
+ *
+ * Because manifest.json sets `"run_at": "document_start"`, Safari applies this
+ * stylesheet as soon as the page starts loading—even before Facebook's
+ * JavaScript finishes building the page. That helps prevent Reels links from
+ * briefly flashing on screen before content.js hides them.
+ */
+
+/*
+ * 1. Hide any element that content.js has flagged as a Reels container.
+ *
+ * Why use a custom `data-fb-reels-blocked` attribute instead of setting
+ * `element.style.display = "none"` in JavaScript?
+ * - React (which powers Facebook) can overwrite inline `style` attributes when
+ *   it re-renders a component, whereas custom `data-*` attributes are usually
+ *   left untouched.
+ * - `!important` ensures our rule overrides any inline or stylesheet display
+ *   rules Facebook applies.
+ * - It makes debugging easy in Safari Web Inspector: you can search the DOM
+ *   for `data-fb-reels-blocked` to see exactly what the extension hid.
+ */
+[data-fb-reels-blocked="true"] {
+  display: none !important;
+}
+
+/*
+ * 2. Pre-hide obvious Reels links inside navigation bars and sidebars.
+ *
+ * Selector cheat sheet for newcomers:
+ * - `[role="navigation"]` / `[role="banner"]`: ARIA landmark roles that mark
+ *   Facebook's sidebars and top header bar. Scoping to these areas prevents us
+ *   from accidentally hiding Reel links inside Messenger chats, comments, or
+ *   direct `/reel/...` pages you intentionally opened.
+ * - `a[href="/reels"]`       -> exact match on the link's `href` attribute
+ * - `a[href^="/reels/"]`     -> `^=` means "starts with"
+ * - `a[href*="facebook.com"]`-> `*=` means "contains anywhere"
+ */
+[role="navigation"] a[href="/reel"],
+[role="navigation"] a[href="/reel/"],
+[role="navigation"] a[href="/reels"],
+[role="navigation"] a[href="/reels/"],
+[role="navigation"] a[href^="/reel/"],
+[role="navigation"] a[href^="/reels/"],
+[role="navigation"] a[href^="/watch/reels"],
+[role="navigation"] a[href*="facebook.com/reel/"],
+[role="navigation"] a[href*="facebook.com/reels"],
+[role="banner"] a[href="/reel"],
+[role="banner"] a[href="/reel/"],
+[role="banner"] a[href="/reels"],
+[role="banner"] a[href="/reels/"],
+[role="banner"] a[href^="/reel/"],
+[role="banner"] a[href^="/reels/"],
+[role="banner"] a[href^="/watch/reels"],
+[role="banner"] a[aria-label="Reels"],
+[role="navigation"] a[aria-label="Reels"] {
+  display: none !important;
+}

@@ -1,0 +1,12 @@
+{
+  "name": "fb-reels-blocker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Safari Web Extension to hide Facebook Reels from feed and navigation.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}
