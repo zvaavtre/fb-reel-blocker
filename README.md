@@ -14,6 +14,7 @@ A lightweight macOS Safari Web Extension that hides Facebook Reels from your New
 - [extension/content.css](extension/content.css) — Instant pre-hiding rules for Reels navigation links to prevent flicker.
 - [extension/content.js](extension/content.js) — `MutationObserver`-based detector for Reels shelves, feed units, and sidebar/nav items.
 - [FB Reels Blocker/FB Reels Blocker.xcodeproj](FB%20Reels%20Blocker/FB%20Reels%20Blocker.xcodeproj) — Native macOS Xcode wrapper project generated with `safari-web-extension-converter` (links directly to `extension/`).
+- [DEVELOPMENT.md](DEVELOPMENT.md) — Summary of all customizations made from the default Apple template (SwiftUI host app, `@MainActor`, `#Preview`, CalVer + `GitCommitHash`, `jsdom` tests, and `Makefile`).
 
 ## Build & Install in Safari
 
@@ -38,7 +39,10 @@ A lightweight macOS Safari Web Extension that hides Facebook Reels from your New
 make test                       # Run extension DOM tests (npm test)
 make build                      # Local Debug build (reads VERSION.txt + git metadata)
 make release                    # Release build (reads VERSION.txt + git metadata)
-make package                    # Build Release and zip into dist/FB-Reels-Blocker-<VERSION>.zip
+make package                    # Build Release and zip app + INSTALL.txt into dist/
+make publish                    # Run tests, package Release, and upload to GitHub Releases via `gh`
+make publish PRERELEASE=true    # Upload as a GitHub prerelease (also supports DRAFT=true)
+make app-publish TEAM_ID=...    # Archive and upload to App Store Connect / TestFlight
 make package VERSION=1.2.0      # Override version via flag (also supports BUILD_NUMBER / GIT_COMMIT_HASH)
 make clean                      # Clean build/ and dist/ artifacts
 ```

@@ -4,9 +4,11 @@
 #   make test     — Run the JS DOM test suite (npm test)
 #   make build    — Local Debug build of the macOS app & Safari extension
 #   make release  — Release build of the macOS app & Safari extension
-#   make package  — Build Release and zip the .app bundle into dist/
-#   make version  — Print the resolved version & sync extension/manifest.json
-#   make clean    — Remove build/ and dist/ artifacts (and unregister local build copies)
+#   make package     — Build Release and create a tester-ready zip + SHA-256 in dist/
+#   make publish     — Run tests, package Release, and upload to GitHub Releases via `gh`
+#   make app-publish — Archive and upload a signed build to App Store Connect / TestFlight
+#   make version     — Print the resolved version & sync extension/manifest.json
+#   make clean       — Remove build/ and dist/ artifacts (and unregister local build copies)
 #
 # Versioning & CI/CD overrides:
 #   VERSION         resolves from: VERSION= flag > git tag on HEAD (v1.2.3 -> 1.2.3) > VERSION.txt
@@ -14,7 +16,9 @@
 #   GIT_COMMIT_HASH defaults to current short git hash (stored in Info.plist GitCommitHash)
 #   All can be overridden via flag / env var:
 #     make build VERSION=1.2.0
-#     make package VERSION=1.2.0 BUILD_NUMBER=20261229160530 CODE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"
+#     make package VERSION=1.2.0 CODE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"
+#     make publish VERSION=1.2.0 PRERELEASE=true
+#     make app-publish TEAM_ID=YOURTEAMID
 
 SHELL := /bin/zsh
 
@@ -38,24 +42,45 @@ RELEASE_APP_PATH  := $(DERIVED_DATA)/Build/Products/Release/$(APP_NAME).app
 VERSION           ?= $(shell tag=$$(git describe --tags --exact-match 2>/dev/null); if [ -n "$$tag" ]; then echo "$$tag" | sed 's/^v//'; else tr -d '[:space:]' < VERSION.txt; fi)
 BUILD_NUMBER      ?= $(shell date -u +%Y%m%d%H%M%S)
 GIT_COMMIT_HASH   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-ZIP_PATH          := $(DIST_DIR)/FB-Reels-Blocker-$(VERSION).zip
+
+PACKAGE_NAME      := FB-Reels-Blocker-$(VERSION)
+STAGE_DIR         := $(DIST_DIR)/$(PACKAGE_NAME)
+ZIP_PATH          := $(DIST_DIR)/$(PACKAGE_NAME).zip
+SHA_PATH          := $(ZIP_PATH).sha256
+
+# GitHub Release settings for `make publish`
+TAG               ?= v$(VERSION)
+RELEASE_TITLE     ?= $(APP_NAME) $(TAG)
+PRERELEASE        ?= false
+DRAFT             ?= false
 
 # Default to ad-hoc signing ("-") for local/CI builds without a Developer ID cert.
 CODE_SIGN_IDENTITY   ?= -
 CODE_SIGNING_ALLOWED ?= YES
 
-.PHONY: help version sync-version test build release _xcodebuild package clean
+# App Store Connect settings for `make app-publish`
+ARCHIVE_PATH         := $(BUILD_DIR)/$(APP_NAME).xcarchive
+EXPORT_OPTIONS_PLIST := $(BUILD_DIR)/ExportOptions.plist
+TEAM_ID              ?=
+# Optional App Store Connect API key flags for headless CI/CD:
+ASC_KEY_PATH         ?=
+ASC_KEY_ID           ?=
+ASC_ISSUER_ID        ?=
+
+.PHONY: help version sync-version test build release _xcodebuild package publish app-publish clean
 
 help:
 	@echo "FB Reels Blocker (version $(VERSION), build $(BUILD_NUMBER), commit $(GIT_COMMIT_HASH))"
 	@echo ""
 	@echo "Available targets:"
-	@echo "  make test     Run extension JavaScript tests (npm test)"
-	@echo "  make build    Build Debug macOS app and Safari extension"
-	@echo "  make release  Build Release macOS app and Safari extension"
-	@echo "  make package  Build Release and package into $(ZIP_PATH)"
-	@echo "  make version  Show resolved version and sync extension/manifest.json"
-	@echo "  make clean    Remove $(BUILD_DIR)/ and $(DIST_DIR)/ artifacts"
+	@echo "  make test         Run extension JavaScript tests (npm test)"
+	@echo "  make build        Build Debug macOS app and Safari extension"
+	@echo "  make release      Build Release macOS app and Safari extension"
+	@echo "  make package      Build Release and package into $(ZIP_PATH)"
+	@echo "  make publish      Run tests, package Release, and upload to GitHub Releases via gh"
+	@echo "  make app-publish  Archive and upload to App Store Connect / TestFlight (requires TEAM_ID)"
+	@echo "  make version      Show resolved version and sync extension/manifest.json"
+	@echo "  make clean        Remove $(BUILD_DIR)/ and $(DIST_DIR)/ artifacts"
 
 # Print the active version and keep extension/manifest.json in sync.
 version: sync-version
@@ -104,14 +129,64 @@ _xcodebuild: sync-version
 		CODE_SIGNING_ALLOWED="$(CODE_SIGNING_ALLOWED)" \
 		build
 
-# Build Release and archive the .app bundle into a versioned zip using `ditto`
-# (preserves macOS bundle symlinks, permissions, and code signatures).
+# Build Release and assemble a self-contained zip (app + INSTALL.txt) plus a .sha256 file.
+# Uses `ditto` to preserve macOS .app bundle symlinks, permissions, and code signatures.
 package: release
-	@mkdir -p "$(DIST_DIR)"
-	@rm -f "$(ZIP_PATH)"
-	ditto -c -k --sequesterRsrc --keepParent "$(RELEASE_APP_PATH)" "$(ZIP_PATH)"
+	@rm -rf "$(STAGE_DIR)" "$(ZIP_PATH)" "$(SHA_PATH)"
+	@mkdir -p "$(STAGE_DIR)"
+	ditto "$(RELEASE_APP_PATH)" "$(STAGE_DIR)/$(APP_NAME).app"
+	cp INSTALL.txt "$(STAGE_DIR)/INSTALL.txt"
+	ditto -c -k --sequesterRsrc --keepParent "$(STAGE_DIR)" "$(ZIP_PATH)"
+	@rm -rf "$(STAGE_DIR)"
+	@shasum -a 256 "$(ZIP_PATH)" | tee "$(SHA_PATH)"
 	@echo "Packaged: $(ZIP_PATH)"
-	@shasum -a 256 "$(ZIP_PATH)"
+
+# Run tests, build & package Release, and upload the zip + checksum to GitHub Releases via `gh`.
+# If the release for $(TAG) already exists, replaces its uploaded assets (--clobber).
+publish: test package
+	@command -v gh >/dev/null 2>&1 || { echo "Error: GitHub CLI (gh) is not installed. Run: brew install gh"; exit 1; }
+	@if gh release view "$(TAG)" >/dev/null 2>&1; then \
+		echo "Release $(TAG) already exists — uploading updated assets..."; \
+		gh release upload "$(TAG)" "$(ZIP_PATH)" "$(SHA_PATH)" --clobber; \
+	else \
+		flags=(); \
+		if [ "$(PRERELEASE)" = "true" ]; then flags+=(--prerelease); fi; \
+		if [ "$(DRAFT)" = "true" ]; then flags+=(--draft); fi; \
+		gh release create "$(TAG)" "$(ZIP_PATH)" "$(SHA_PATH)" \
+			--title "$(RELEASE_TITLE)" \
+			--notes "$$(printf '## %s\n\n- **Version:** `%s`\n- **Build:** `%s`\n- **Commit:** `%s`\n\n### Tester Installation\n1. Download and unzip `%s.zip`.\n2. Drag **FB Reels Blocker.app** to `/Applications` and open it once.\n3. Follow the included `INSTALL.txt` to enable the extension in Safari Settings.\n' "$(RELEASE_TITLE)" "$(VERSION)" "$(BUILD_NUMBER)" "$(GIT_COMMIT_HASH)" "$(PACKAGE_NAME)")" \
+			"$${flags[@]}"; \
+	fi
+
+# Run tests, archive with Apple Distribution signing, and upload to App Store Connect / TestFlight.
+# Requires TEAM_ID=<Apple Developer Team ID>. For headless CI/CD, also pass
+# ASC_KEY_PATH, ASC_KEY_ID, and ASC_ISSUER_ID.
+app-publish: test sync-version
+	@test -n "$(TEAM_ID)" || { echo "Error: TEAM_ID is required. Example: make app-publish TEAM_ID=YOURTEAMID"; exit 1; }
+	@mkdir -p "$(BUILD_DIR)"
+	@rm -rf "$(ARCHIVE_PATH)"
+	xcodebuild \
+		-project "$(PROJECT)" \
+		-scheme "$(SCHEME)" \
+		-configuration Release \
+		-archivePath "$(ARCHIVE_PATH)" \
+		DEVELOPMENT_TEAM="$(TEAM_ID)" \
+		MARKETING_VERSION="$(VERSION)" \
+		CURRENT_PROJECT_VERSION="$(BUILD_NUMBER)" \
+		GIT_COMMIT_HASH="$(GIT_COMMIT_HASH)" \
+		-allowProvisioningUpdates \
+		archive
+	@printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>destination</key>\n\t<string>upload</string>\n\t<key>method</key>\n\t<string>app-store-connect</string>\n\t<key>signingStyle</key>\n\t<string>automatic</string>\n\t<key>teamID</key>\n\t<string>%s</string>\n</dict>\n</plist>\n' "$(TEAM_ID)" > "$(EXPORT_OPTIONS_PLIST)"
+	@auth_flags=(); \
+	if [ -n "$(ASC_KEY_PATH)" ] && [ -n "$(ASC_KEY_ID)" ] && [ -n "$(ASC_ISSUER_ID)" ]; then \
+		auth_flags+=(-authenticationKeyPath "$(ASC_KEY_PATH)" -authenticationKeyID "$(ASC_KEY_ID)" -authenticationKeyIssuerID "$(ASC_ISSUER_ID)"); \
+	fi; \
+	xcodebuild \
+		-exportArchive \
+		-archivePath "$(ARCHIVE_PATH)" \
+		-exportOptionsPlist "$(EXPORT_OPTIONS_PLIST)" \
+		-allowProvisioningUpdates \
+		"$${auth_flags[@]}"
 
 # Remove CI/CD build outputs and unregister any local build .appex copies from PlugInKit
 # so Safari doesn't show duplicate extensions alongside Xcode's DerivedData build.

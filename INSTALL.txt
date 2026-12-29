@@ -1,0 +1,32 @@
+FB Reels Blocker — Tester / Acceptance Installation Guide
+=========================================================
+
+Thank you for testing FB Reels Blocker for Safari on macOS!
+
+1. Install the App
+   - Unzip this archive.
+   - Drag "FB Reels Blocker.app" into your /Applications folder.
+   - Keep the app in /Applications (deleting it removes the Safari extension).
+
+2. Open the App Once
+   - Double-click "FB Reels Blocker.app" in /Applications.
+   - If macOS says the app is from an unidentified developer (unsigned/ad-hoc test build):
+     Open System Settings -> Privacy & Security, scroll down to Security,
+     and click "Open Anyway" next to FB Reels Blocker.
+
+3. Enable Unsigned Extensions in Safari (required for test builds without a Developer ID cert)
+   - Open Safari -> Settings (Cmd + ,) -> Advanced.
+   - Check "Show features for web developers".
+   - In Safari's menu bar, click Develop -> Allow Unsigned Extensions.
+     (Note: Safari resets this option whenever you quit Safari.)
+
+4. Enable FB Reels Blocker in Safari
+   - Click "Quit and Open Safari Settings..." in the FB Reels Blocker window,
+     or open Safari -> Settings (Cmd + ,) -> Extensions.
+   - Check the box next to "FB Reels Blocker".
+   - Grant permission for facebook.com ("Always Allow on facebook.com" or "Always Allow on Every Website").
+
+5. Test on Facebook
+   - Reload facebook.com.
+   - Reels shelves/posts in the News Feed and Reels links in navigation/sidebars should be hidden.
+   - Opening a direct facebook.com/reel/... link should still work normally.
