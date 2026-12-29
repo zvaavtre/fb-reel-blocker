@@ -4,7 +4,8 @@
 >
 > Nothing really new here and there's probably a dozen of these in the app store. But this was quick and you can look at the source code to see that
 > it's not doing anything unnatural with your data.
-> 
+>
+> For devs you can see the prompting done to guide the robot to a better solution than it came up with on it's own.
 
 # FB Reels Blocker (Safari Extension for macOS)
 
