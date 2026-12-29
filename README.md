@@ -3,7 +3,7 @@
 > I decided to let the robot take care of that for me.
 >
 > Nothing really new here and there's probably a dozen of these in the app store. But this was quick and you can look at the source code to see that
-> it's not doing anything... unfortunate with your data.
+> it's not doing anything unnatural with your data.
 > 
 
 # FB Reels Blocker (Safari Extension for macOS)
