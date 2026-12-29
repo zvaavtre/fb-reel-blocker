@@ -1,6 +1,16 @@
+> [!NOTE]
+> Old head shakes fist at facebook! I don't really spend a lot of time there (really!). But when I do I'm assaulted by >Reels!<.  So one morning
+> I decided to let the robot take care of that for me.
+>
+> Nothing really new here and there's probably a dozen of these in the app store. But this was quick and you can look at the source code to see that
+> it's not doing anything... unfortunate with your data.
+> 
+
 # FB Reels Blocker (Safari Extension for macOS)
 
 A lightweight macOS Safari Web Extension that hides Facebook Reels from your News Feed, navigation bars, and sidebars—while still allowing you to open direct `/reel/` links if someone shares one with you.
+
+
 
 ## What It Blocks
 
