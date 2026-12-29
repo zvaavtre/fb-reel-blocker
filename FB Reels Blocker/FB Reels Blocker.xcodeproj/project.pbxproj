@@ -433,6 +433,7 @@
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				GIT_COMMIT_HASH = dev;
 				INFOPLIST_FILE = "FB Reels Blocker/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "FB Reels Blocker";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -470,6 +471,7 @@
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				GIT_COMMIT_HASH = dev;
 				INFOPLIST_FILE = "FB Reels Blocker/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "FB Reels Blocker";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";

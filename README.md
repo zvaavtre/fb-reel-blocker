@@ -36,14 +36,14 @@ A lightweight macOS Safari Web Extension that hides Facebook Reels from your New
 
 ```bash
 make test                       # Run extension DOM tests (npm test)
-make build                      # Local Debug build (reads VERSION.txt)
-make release                    # Release build (reads VERSION.txt)
+make build                      # Local Debug build (reads VERSION.txt + git metadata)
+make release                    # Release build (reads VERSION.txt + git metadata)
 make package                    # Build Release and zip into dist/FB-Reels-Blocker-<VERSION>.zip
-make package VERSION=1.2.0      # Override version via flag (also supports BUILD_NUMBER=42)
+make package VERSION=1.2.0      # Override version via flag (also supports BUILD_NUMBER / GIT_COMMIT_HASH)
 make clean                      # Clean build/ and dist/ artifacts
 ```
 
-Versioning is externalized in [VERSION.txt](VERSION.txt) and can be overridden on the command line (`VERSION=1.2.0`, `BUILD_NUMBER=42`). `make build` and `make release` pass `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` to `xcodebuild` and automatically sync `extension/manifest.json`.
+Versioning resolves in order: explicit `VERSION=1.2.0` flag → Git tag on `HEAD` (e.g., `v1.2.0` → `1.2.0`) → [VERSION.txt](VERSION.txt). `BUILD_NUMBER` defaults to UTC CalVer (`YYYYMMDDHHMMSS`, strictly numeric and monotonically increasing for App Store Connect with nothing to track), and `GIT_COMMIT_HASH` defaults to `git rev-parse --short HEAD` and is embedded in `Info.plist` under `GitCommitHash` for tracking. `make build` and `make release` pass all three to `xcodebuild` and automatically sync `extension/manifest.json`.
 
 The test suite in [tests/content.test.mjs](tests/content.test.mjs) runs `extension/content.js` inside `jsdom` to verify sidebar/nav hiding, feed shelf/post blocking, comment-link exclusions, direct `/reel/` URL preservation, and `MutationObserver` infinite scroll handling.
 

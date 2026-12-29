@@ -9,9 +9,12 @@
 #   make clean    — Remove build/ and dist/ artifacts (and unregister local build copies)
 #
 # Versioning & CI/CD overrides:
-#   Defaults to the value in VERSION.txt, or override via flag / env var:
+#   VERSION         resolves from: VERSION= flag > git tag on HEAD (v1.2.3 -> 1.2.3) > VERSION.txt
+#   BUILD_NUMBER    defaults to UTC CalVer YYYYMMDDHHMMSS (App Store-compatible, monotonically increasing)
+#   GIT_COMMIT_HASH defaults to current short git hash (stored in Info.plist GitCommitHash)
+#   All can be overridden via flag / env var:
 #     make build VERSION=1.2.0
-#     make package VERSION=1.2.0 BUILD_NUMBER=42 CODE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"
+#     make package VERSION=1.2.0 BUILD_NUMBER=20261229160530 CODE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"
 
 SHELL := /bin/zsh
 
@@ -25,9 +28,16 @@ DIST_DIR          := dist
 DEBUG_APP_PATH    := $(DERIVED_DATA)/Build/Products/Debug/$(APP_NAME).app
 RELEASE_APP_PATH  := $(DERIVED_DATA)/Build/Products/Release/$(APP_NAME).app
 
-# Externalized version: pass VERSION=x.y.z as a flag/env var, or edit VERSION.txt.
-VERSION           ?= $(shell tr -d '[:space:]' < VERSION.txt)
-BUILD_NUMBER      ?= 1
+# Externalized version precedence:
+#   1. Explicit flag / env var (VERSION=1.2.3)
+#   2. Git tag on HEAD (strips optional leading "v", e.g. v1.2.3 -> 1.2.3)
+#   3. Fallback to VERSION.txt
+# BUILD_NUMBER defaults to UTC CalVer (YYYYMMDDHHMMSS) — strictly numeric, no leading zeros,
+# and monotonically increasing for App Store / TestFlight without tracking a counter.
+# GIT_COMMIT_HASH tracks the exact commit in Info.plist under `GitCommitHash`.
+VERSION           ?= $(shell tag=$$(git describe --tags --exact-match 2>/dev/null); if [ -n "$$tag" ]; then echo "$$tag" | sed 's/^v//'; else tr -d '[:space:]' < VERSION.txt; fi)
+BUILD_NUMBER      ?= $(shell date -u +%Y%m%d%H%M%S)
+GIT_COMMIT_HASH   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 ZIP_PATH          := $(DIST_DIR)/FB-Reels-Blocker-$(VERSION).zip
 
 # Default to ad-hoc signing ("-") for local/CI builds without a Developer ID cert.
@@ -37,7 +47,7 @@ CODE_SIGNING_ALLOWED ?= YES
 .PHONY: help version sync-version test build release _xcodebuild package clean
 
 help:
-	@echo "FB Reels Blocker (version $(VERSION), build $(BUILD_NUMBER))"
+	@echo "FB Reels Blocker (version $(VERSION), build $(BUILD_NUMBER), commit $(GIT_COMMIT_HASH))"
 	@echo ""
 	@echo "Available targets:"
 	@echo "  make test     Run extension JavaScript tests (npm test)"
@@ -49,7 +59,7 @@ help:
 
 # Print the active version and keep extension/manifest.json in sync.
 version: sync-version
-	@echo "VERSION=$(VERSION) BUILD_NUMBER=$(BUILD_NUMBER)"
+	@echo "VERSION=$(VERSION) BUILD_NUMBER=$(BUILD_NUMBER) GIT_COMMIT_HASH=$(GIT_COMMIT_HASH)"
 
 # Updates extension/manifest.json's "version" field only if it differs from $(VERSION).
 sync-version:
@@ -89,6 +99,7 @@ _xcodebuild: sync-version
 		-derivedDataPath "$(DERIVED_DATA)" \
 		MARKETING_VERSION="$(VERSION)" \
 		CURRENT_PROJECT_VERSION="$(BUILD_NUMBER)" \
+		GIT_COMMIT_HASH="$(GIT_COMMIT_HASH)" \
 		CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)" \
 		CODE_SIGNING_ALLOWED="$(CODE_SIGNING_ALLOWED)" \
 		build

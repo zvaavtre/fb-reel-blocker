@@ -116,12 +116,13 @@ struct ContentView: View {
         }
     }
 
-    /// Formats the app's version and build number from the bundled Info.plist.
+    /// Formats the app's semver, numeric build number, and short git commit hash from Info.plist.
     private var versionText: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "<not set>"
         let build = info?["CFBundleVersion"] as? String ?? "<not set>"
-        return "Version \(version) (\(build))"
+        let commit = info?["GitCommitHash"] as? String ?? "<not set>"
+        return "Version \(version) (\(build) · \(commit))"
     }
 
     private var statusSymbolName: String {
